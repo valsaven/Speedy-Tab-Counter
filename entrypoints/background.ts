@@ -64,8 +64,13 @@ export default defineBackground(() => {
     }
   }
 
-  // Set badge background color
-  void browser.action.setBadgeBackgroundColor({ color: '#3b82f6' });
+  // Set badge background color (dark blue: white text needs high contrast).
+  void browser.action.setBadgeBackgroundColor({ color: '#1d4ed8' });
+  // White text reads better on the blue badge than the default black.
+  // Firefox may lack setBadgeTextColor; guard so the rest still runs.
+  if ('setBadgeTextColor' in browser.action) {
+    void browser.action.setBadgeTextColor({ color: '#ffffff' });
+  }
 
   // Initial calculation with explicit 'void'
   void updateTabCounts();
