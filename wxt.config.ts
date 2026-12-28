@@ -6,9 +6,6 @@ export default defineConfig({
     name: 'Speedy Tab Counter',
     description: 'An ultra-fast, lightweight tab counter. Built for zero lag and seamless performance even with 500+ tabs.',
     version: '1.0.0',
-    permissions: [
-      'tabs',
-    ],
     action: {
       default_icon: 'icon/128.png',
     },
