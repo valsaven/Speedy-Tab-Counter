@@ -1,5 +1,7 @@
 export default defineBackground(() => {
   let updateTimeout: ReturnType<typeof setTimeout> | null = null;
+  // Last known tab count per window; badges are repainted only when it changes.
+  const lastCounts = new Map<number, number>();
 
   function scheduleUpdate(): void {
     if (updateTimeout) {
@@ -17,31 +19,31 @@ export default defineBackground(() => {
     try {
       const tabs = await browser.tabs.query({});
 
-      const windowCounts: Record<number, number> = {};
-      const windowTabs: Record<number, number[]> = {};
+      const windowCounts = new Map<number, number>();
+      const windowTabs = new Map<number, number[]>();
 
       for (const tab of tabs) {
         if (tab.windowId === undefined || tab.id === undefined) continue;
 
         const winId = tab.windowId;
-        windowCounts[winId] = (windowCounts[winId] || 0) + 1;
+        windowCounts.set(winId, (windowCounts.get(winId) || 0) + 1);
 
-        windowTabs[winId] ??= [];
-        windowTabs[winId].push(tab.id);
+        let list = windowTabs.get(winId);
+        if (!list) {
+          list = [];
+          windowTabs.set(winId, list);
+        }
+        list.push(tab.id);
       }
 
       const updatePromises: Promise<void>[] = [];
 
-      for (const winIdStr in windowCounts) {
-        const winId = Number(winIdStr);
-        const count = windowCounts[winId];
-        const tabsInWindow = windowTabs[winId];
-
-        if (count === undefined || !tabsInWindow) continue;
+      for (const [winId, count] of windowCounts) {
+        if (lastCounts.get(winId) === count) continue;
+        lastCounts.set(winId, count);
 
         const countStr = count.toString();
-
-        for (const tabId of tabsInWindow) {
+        for (const tabId of windowTabs.get(winId) || []) {
           updatePromises.push(
             browser.action.setBadgeText({
               tabId: tabId,
@@ -49,6 +51,11 @@ export default defineBackground(() => {
             })
           );
         }
+      }
+
+      // Forget windows that no longer have tabs.
+      for (const winId of lastCounts.keys()) {
+        if (!windowCounts.has(winId)) lastCounts.delete(winId);
       }
 
       await Promise.all(updatePromises);
@@ -67,14 +74,10 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(handleUpdate);
   browser.runtime.onStartup.addListener(handleUpdate);
 
+  // Only events that change tab counts matter; onUpdated (navigation,
+  // pinning) never changes them, so it is intentionally not listened to.
   browser.tabs.onAttached.addListener(scheduleUpdate);
   browser.tabs.onCreated.addListener(scheduleUpdate);
   browser.tabs.onDetached.addListener(scheduleUpdate);
   browser.tabs.onRemoved.addListener(scheduleUpdate);
-
-  browser.tabs.onUpdated.addListener((_tabId, changeInfo) => {
-    if (changeInfo.status === 'complete' || changeInfo.pinned !== undefined) {
-      scheduleUpdate();
-    }
-  });
 });
