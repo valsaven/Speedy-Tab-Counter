@@ -7,7 +7,9 @@ export default defineConfig({
     description: 'An ultra-fast, lightweight tab counter. Built for zero lag and seamless performance even with 500+ tabs.',
     version: '1.0.0',
     action: {
-      default_icon: 'icon/128.png',
+      // No default_icon: Chrome falls back to manifest icons (16/32/48/128),
+      // which gives proper per-DPI sizes on the toolbar.
+      default_title: 'Speedy Tab Counter',
     },
     icons: {
       16: 'icon/16.png',
